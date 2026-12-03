@@ -1,0 +1,34 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+
+    // Connecté ET adresse universitaire (um6p.ma ou uca.ac.ma, sous-domaines inclus).
+    function signedIn() {
+      return request.auth != null
+        && request.auth.token.email.matches('.*@([a-z0-9-]+[.])*(um6p[.]ma|uca[.]ac[.]ma)');
+    }
+
+    function voteDoc(eventId) {
+      return /databases/$(db)/documents/votes/$(eventId + '_' + request.auth.uid);
+    }
+
+    match /events/{eventId} {
+      allow read: if signedIn();
+      // Seuls les compteurs changent, de +1 exactement, et seulement si un vote
+      // unique est créé dans la même transaction.
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['yesVotes', 'noVotes', 'updatedAt'])
+        && !exists(voteDoc(eventId))
+        && existsAfter(voteDoc(eventId));
+    }
+
+    match /votes/{voteId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && voteId == request.resource.data.eventId + '_' + request.auth.uid
+        && request.resource.data.vote in ['yes', 'no'];
+    }
+  }
+}

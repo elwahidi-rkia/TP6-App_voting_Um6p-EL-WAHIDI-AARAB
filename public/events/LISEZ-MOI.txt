@@ -1,0 +1,2 @@
+Mettez ici vos vraies photos (ex : concert.jpg, sport.jpg).
+Dans Firestore, champ img de l'evenement : /events/concert.jpg
